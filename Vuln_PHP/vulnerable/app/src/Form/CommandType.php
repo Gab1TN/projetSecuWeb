@@ -1,7 +1,6 @@
 <?php
 namespace App\Form;
 
-use CommandEnums;
 
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\SubmitType;
@@ -15,12 +14,15 @@ class CommandType extends AbstractType
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
         $builder
-            ->add('commande', TextType::class, [
+            // Correction injection de commande : liste blanche (choix predefinis), plus de saisie libre
+            ->add('commande', ChoiceType::class, [
                 'label' => 'Commande',
                 'required' => true,
+                'choices' => [
+                    'Total des ateliers' => 'article_total',
+                ],
                 'attr' => [
                     'class' => 'border border-gray-300 rounded p-2 w-full',
-                    'placeholder' => 'Entrez une commande ici...', 
                 ],
             ])
             ->add('submit', SubmitType::class, [

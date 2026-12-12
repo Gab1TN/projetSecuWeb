@@ -10,6 +10,8 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Annotation\Route;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\DBAL\Connection;
+use Symfony\Component\Process\Process;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 class FrontController extends AbstractController
 {
@@ -53,19 +55,31 @@ class FrontController extends AbstractController
         throw new \RuntimeException('This should never be reached!');
     }
 
+    // Correction injection de commande : route reservee aux administrateurs
+    #[IsGranted('ROLE_ADMIN')]
     #[Route('/commande', name: 'commande')]
     public function commande(Request $request): Response
     {
         $form = $this->createForm(CommandType::class);
         $form->handleRequest($request);
-        
+
+        $output = null;
         if ($form->isSubmitted() && $form->isValid()) {
-            $commande = $form->getData()['commande'];
-            $output = shell_exec($commande);
+            // Liste blanche de commandes autorisees : aucune commande arbitraire ne peut etre executee
+            $allowed = [
+                'article_total' => ['php', 'bin/console', 'app:total'],
+            ];
+            $choice = $form->getData()['commande'];
+            if (isset($allowed[$choice])) {
+                // Process avec arguments separes : pas d'interpretation par un shell
+                $process = new Process($allowed[$choice], $this->getParameter('kernel.project_dir'));
+                $process->run();
+                $output = $process->getOutput() . $process->getErrorOutput();
+            }
         }
         return $this->render('adminUser/atelier/command.html.twig', [
             'form' => $form,
-            'output' => $output ?? null,
+            'output' => $output,
         ]);
     }
 }
