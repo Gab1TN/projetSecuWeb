@@ -11,6 +11,7 @@ use Symfony\Component\HttpFoundation\Request;
 use App\Form\ImageType;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
 
 class UserProfileController extends AbstractController
 {
@@ -26,8 +27,9 @@ class UserProfileController extends AbstractController
     {
         $inscription = $inscriptionRepository->find($id);
 
-        if (!$inscription) {
-            throw $this->createNotFoundException("L'inscription n'a pas été trouvé.");
+        // Correction IDOR : l'inscription consultee doit appartenir a l'utilisateur connecte
+        if (!$inscription || $inscription->getUser() !== $this->getUser()) {
+            throw $this->createAccessDeniedException("Accès refusé.");
         }
 
         $form = $this->createForm(ImageType::class);
@@ -38,12 +40,13 @@ class UserProfileController extends AbstractController
         if ($form->isSubmitted() && $form->isValid()) {
             $imageFile = $form->get('image')->getData();
 
-            $originalFilename = 'image.' . $imageFile->getClientOriginalExtension();
+            // Correction upload : nom de fichier aleatoire + extension derivee du type reel (jamais du nom fourni par le client)
+            $newFilename = bin2hex(random_bytes(8)) . '.' . ($imageFile->guessExtension() ?: 'img');
 
-            $this->getUser()->setImageFilename($originalFilename);
+            $this->getUser()->setImageFilename($newFilename);
 
             try {
-                $imageFile->move($imagesDirectory, $originalFilename);
+                $imageFile->move($imagesDirectory, $newFilename);
             } catch (FileException $e) {
                 // ... handle exception if something happens during file upload
             }
